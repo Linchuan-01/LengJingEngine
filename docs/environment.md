@@ -204,13 +204,7 @@ tools/
    └─ iframe_shim.js
 ```
 
-生成或更新 `src/env/compat_shims.inc`：
-
-```powershell
-python tools\gen_compat_shims.py
-```
-
-生成后的 `compat_shims.inc` 已提交在源码树中，正常构建无需每次运行生成器。
+兼容层已生成并随包提供，位于 `src/env/compat_shims.inc`，普通用户无需运行生成工具。
 
 ---
 

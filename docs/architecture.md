@@ -267,7 +267,7 @@ DOM 节点由 `DomNode` 树拥有；被 JS wrapper 引用但已从文档移除�
 
 ---
 
-## 7. 测试与工程化
+## 7. 测试与工具
 
 - M0–M4 分层测试位于 `tests/`：
   - `test_m0`：基础能力
@@ -277,35 +277,12 @@ DOM 节点由 `DomNode` 树拥有；被 JS wrapper 引用但已从文档移除�
   - `test_m4`：真实网络/动态脚本/生命周期
 - `tools/oracle`：Chrome 与 lengjing-engine 的形状差分探针。
 - `tools/gen_compat_shims.py`：兼容层代码生成。
-- `tools/build.ps1`：Windows 构建脚本。
-
-更具体的开发流程见 [开发指南](development.md)。
+- `compat_shims.inc` 由 `tools/compat_data` 生成并随包发布。
 
 ---
 
-## 8. 构建集成
-
-- `BUILD.gn` 定义 `shared_library("lengjing_engine")`，输出 `output_name = "LengJingEngine"`，文件为 `LengJingEngine.pyd`。
-- Chromium 根 `BUILD.gn` 添加构建入口：
-
-```gn
-group("lengjing_engine_all") {
-  deps = [ "//lengjing_engine:lengjing_engine" ]
-}
-```
-
-- Chromium 源树中的目录联接名必须为 `lengjing_engine`，指向本仓库目录 `lengjing-engine`。
-- Python 路径通过 GN 参数覆盖：
-
-```gn
-lengjing_engine_python_include = "..."
-lengjing_engine_python_lib = "..."
-```
-
----
-
-## 9. 后续架构方向
+## 8. 后续架构方向
 
 - M5：Worker 独立 isolate、完整 iframe/原型链、反检测一致性、真实渲染路径。
-- M6：多 Python 版本 abi3 wheel、CI、自动化发布。
+- M6：多 Python 版本 wheel、CI、自动化发布。
 - 网络：HTTP/2、WebSocket、CORS/Streams 语义完善。

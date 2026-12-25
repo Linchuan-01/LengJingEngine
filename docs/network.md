@@ -119,6 +119,8 @@ setTimeout(() => controller.abort(), 10);
 Python 代码调用 `fetch` 或异步 XHR 后，需要推进 Context 的事件循环：
 
 ```python
+import time
+
 ctx.eval("""
   window.__result = null;
   fetch("https://example.com/data")
@@ -129,15 +131,16 @@ ctx.eval("""
 
 for _ in range(100):
     ctx.advance(20)
+    time.sleep(0.01)
     if ctx.eval("window.__result !== null"):
         break
 
 print(ctx.eval("window.__result"))
 ```
 
-也可以使用 `ctx.drain()` 或 `ctx.loop.advance()`；`ctx.sleep()` 在逻辑时间模式下推进虚拟时间，不等待网络真实耗时。
+也可以使用 `ctx.drain()` 或 `ctx.loop.advance()`；`ctx.sleep()` 在逻辑时间模式下只推进虚拟时间，不等待网络真实耗时。
 
-> 真实网络线程独立于 Python 主线程。短时间未完成时，继续 `ctx.advance()` 给完成回调机会即可。
+> 真实网络线程独立于 Python 主线程。循环中同时推进事件循环并短暂 `time.sleep(...)`，给网络线程留出完成请求的时间。
 
 ---
 

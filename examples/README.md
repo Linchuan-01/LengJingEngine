@@ -31,17 +31,10 @@ python -m pip install lengjing-engine
 python examples\lengjing_engine_h5st.py
 ```
 
-### 使用开发构建
+### 运行全部依赖
 
 ```powershell
-$env:PYTHONPATH = "E:\SoftWare\chromium-156.0.8078.47.1\src\out\Mirage"
-python examples\lengjing_engine_h5st.py
-```
-
-或指定输出目录：
-
-```powershell
-python examples\lengjing_engine_union_h5st.py
+python -m pip install requests curl_cffi
 ```
 
 ### 依赖

@@ -346,6 +346,9 @@ with LengJingEngine.Runtime() as runtime:
 ### 等待异步网络结果
 
 ```python
+import time
+import LengJingEngine
+
 with LengJingEngine.Runtime(config={"real_network": True}) as runtime:
     ctx = runtime.new_context(url="https://example.com/")
     ctx.eval("""
@@ -357,6 +360,9 @@ with LengJingEngine.Runtime(config={"real_network": True}) as runtime:
     """)
     for _ in range(100):
         ctx.advance(20)
+        time.sleep(0.01)
+        if ctx.eval("window.__data !== null"):
+            break
     print(ctx.eval("window.__data"))
     ctx.close()
 ```

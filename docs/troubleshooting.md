@@ -1,38 +1,29 @@
 # 常见问题排查
 
-本文档汇总安装、构建、运行时和案例执行中的常见问题。
-
----
-
-## 1. 导入问题
+## 1. 安装与导入
 
 ### `ModuleNotFoundError: No module named 'LengJingEngine'`
 
-检查：
-
-1. 是否已安装匹配当前 Python 的 wheel：
-   ```powershell
-   python -m pip show lengjing-engine
-   ```
-2. 手动放置构建产物时，`LengJingEngine.pyd` 是否在当前 `sys.path` 中。
-3. 导入大小写必须为 `LengJingEngine`（不是 `lengjing_engine` 或 `lengjing-engine`）。
+- 确认已安装：`python -m pip show lengjing-engine`
+- 确认导入名大小写：`import LengJingEngine`（不是 `lengjing_engine`）
+- 确认运行脚本使用的 Python 与安装 wheel 的 Python 是同一个环境
 
 ### `ImportError: DLL load failed while importing LengJingEngine`
 
-常见原因：
-
-- **Python 版本不匹配**：例如用 Python 3.13 加载为 Python 3.10 编译的 `LengJingEngine.pyd`。请使用对应版本重新构建或安装匹配 wheel。
-- **32/64 位不匹配**：当前只支持 x64。
-- **缺少配套数据文件**：确认 `snapshot_blob.bin`、`v8_context_snapshot.bin`、`icudtl.dat` 与 `.pyd` 同目录，或设置 `LENGJING_ENGINE_DATA_DIR`。
-- **缺少系统运行库**：安装最新的 Visual C++ Redistributable，或确认使用的是完整构建产物而非单独拷贝的 pyd。
-
-### `Unable to initialize V8 snapshot` 或启动即失败
-
-- 检查数据文件位置：
+- 安装的 wheel 与当前 Python 版本不匹配。请使用匹配当前 Python 版本的 wheel，或切换到受支持的 Python 版本后重新安装：
   ```powershell
-  $env:LENGJING_ENGINE_DATA_DIR = "D:\path\to\data"
+  python -m pip install --force-reinstall lengjing-engine
   ```
-- 确认该目录同时包含三个数据文件，且与当前构建产物匹配。
+- 确认使用 64 位 Python（当前发布面向 Windows x64）。
+
+### 安装后仍提示找不到模块
+
+```powershell
+python -m pip show lengjing-engine
+python -c "import sys; print(sys.executable); print(sys.path)"
+```
+
+确认安装目录和实际运行 Python 的 `sys.path` 一致；虚拟环境/conda 环境之间需要分别安装。
 
 ---
 
@@ -40,161 +31,106 @@
 
 ### `RuntimeError: context is closed` / `runtime is closed`
 
-原因：
+`ctx.close()`、离开 `with` 语句或 `runtime.close()` 之后，Context/Runtime 不能再使用。请在生命周期内完成调用，或重新创建 Context/Runtime。
 
-- 调用了 `ctx.close()` 或离开 `with` 后继续 `ctx.eval`；
-- `Runtime.close()` 后继续创建 Context。
+### 出现 `LengJingEngine.JSError`
 
-解决：在生命周期内完成操作，或重新创建 Context/Runtime。
-
-### JS 报错但不知道哪段脚本出错
-
-- 给 `ctx.eval` 传入可识别的 `name`：
+- 给 `ctx.eval` 传入 `name`，错误栈会显示对应脚本 URL：
   ```python
   ctx.eval(source, name="https://example.com/app.js")
   ```
-- 查看异常 `LengJingEngine.JSError` 的内容；
-- 在脚本内部读取 `__lengjing__.lastError`；
-- 开启 DOM 跟踪日志：
-  ```powershell
-  $env:LENGJING_ENGINE_TRACE_DOM = "1"
-  ```
+- JS 侧也可查看 `__lengjing__.lastError`。
+- 设置 `LENGJING_ENGINE_TRACE_DOM=1` 可打印 DOM/脚本跟踪日志。
 
-### 定时器 / Promise 没有执行
+### 定时器、Promise 或 `await` 没执行
 
-- 默认逻辑时间模式下，需要主动驱动事件循环：
-  ```python
-  ctx.advance(100)
-  # 或
-  ctx.drain()
-  ctx.drain_microtasks()
-  ```
-- `await` 的 Promise 或 `fetch` 完成后仍需继续 `advance/drain` 才能执行后续回调。
-- 系统时间模式下，`setTimeout` 需要真实时间或 `ctx.sleep(ms)`；逻辑时间模式下 `sleep` 推进虚拟时间。
+默认是逻辑时间模式，需要推进事件循环：
 
-### 真实网络请求没有结果
+```python
+ctx.advance(100)
+# 或
+ctx.drain()
+ctx.drain_microtasks()
+```
 
-- 确认 `real_network=True`；默认记录器模式不会发起真实请求，只会记录 `netLog` 并返回空响应。
-- 异步 `fetch` / 异步 XHR 需要推进事件循环。
-- `ctx.navigate` 必须使用 `real_network=True`，否则抛出错误。
-- 检查代理是否可用，必要时使用 `config={"proxy": "..."}`。
-- 检查目标站点是否需要 Cookie、特定 headers、时间戳或 h5st 签名。
+真实网络的异步结果还需要真实网络线程时间，建议配合 `time.sleep`：
 
-### 出现 `timezone '...' ignored; process already uses '...'`
+```python
+import time
 
-这是 V8/ICU 进程级时区限制：同一进程内首次设置的 timezone/locale 生效，后续 Runtime 不同设置会被忽略。
+for _ in range(100):
+    ctx.advance(20)
+    time.sleep(0.01)
+```
 
-解决：需要不同时区指纹时使用多个进程。
+### 真实网络没有结果
+
+- 确认创建 Runtime 时传入 `{"real_network": True}`。
+- 默认 `real_network=False` 只记录请求，不发起真实连接。
+- `ctx.navigate` 必须使用 `real_network=True`。
+- 异步 fetch/XHR 后要推进事件循环并等待网络线程。
+- 检查代理设置：`config={"proxy": "http://127.0.0.1:7890"}`。
+- 查看 `__lengjing__.netLog.entries` 确认请求 URL、headers、body 和实际调用时机。
+
+### 时区/locale 警告
+
+`timezone '...' ignored; process already uses '...'` 表示同一进程内已有其他时区设置。V8/ICU 时区与 locale 是进程级配置，需要多个时区请使用多进程。
 
 ---
 
-## 3. 站点/案例排查
+## 3. 案例与站点问题
 
-### 页面脚本调用 `fetch` / XHR 返回 403
+### 案例请求返回 403
 
-这类问题通常不在 lengjing-engine 内核，而在站点脚本/风控策略或运行时入口：
+通常由站点脚本/风控策略变化或会话状态导致：
 
-1. **站点脚本更新**：例如 JD 主站改为 `js_security_v3_0.1.4.js` + `ParamsSign` + `js-security-v3-rac.js`，旧版 `js_security_v3_main.js` / `ParamsSignMain` / `rac-beta` 可能被拒绝。
-2. **缺少行为上报**：部分站点要求 `behavior_report` 等请求的真实响应（如 `labels: F4`），使用 `real_network=True` 自动处理通常比手工 FakeXHR 更可靠。
-3. **Cookie/会话过期**：部分接口绑定 Cookie/UA/时间窗口。
-4. **频率/风控瞬时拒绝**：同一 IP 连续请求时可能偶发 403；案例中可通过短暂等待、重试或降低频率处理，但不能绕过站点策略。
-5. **刚生成的 token 立即使用**：少数站点需要等待行为标记/远程配置生效，案例中可适当等待并重试。
+1. 检查站点当前安全脚本 URL、脚本版本、入口类名（如 `ParamsSign` / `ParamsSignMain`）是否已更新；
+2. 检查是否需要加载动态脚本（`rac.js` 等）以及行为上报响应（如 `behavior_report` 中的 `labels`）；
+3. 检查 Cookie 是否过期、是否需要携带特定 Cookie；
+4. 短时间高频请求可能被网关瞬时拒绝，案例中通常使用等待和重试处理；
+5. 使用 `real_network=True` 运行，观察 `__lengjing__.netLog.entries` 中的请求顺序和参数；
+6. 若确认站点脚本已变化，需要更新对应案例的脚本地址、签名入口和请求参数。
 
-排查步骤：
+### 案例没有输出或输出被截断
 
-- 打开 `__lengjing__.netLog.entries` 确认请求参数与请求体；
-- 在真实浏览器中确认当前脚本 URL、函数名、appId 和接口参数；
-- 使用 `real_network=True` 重放并对比浏览器请求；
-- 对比 h5st/token 分段长度、`labels`、`behavior_report` 响应；
-- 若站点脚本已变更，更新案例的脚本 URL、入口脚本和签名入口。
+案例默认打印完整响应。若响应较大，请重定向到文件：
 
-### 案例中的脚本/接口失效
+```powershell
+python examples\lengjing_engine_abogus.py > abogus_result.txt
+```
 
-- 站点接口、脚本版本和风控策略会变化；案例是参考实现，不保证永久有效。
-- 运行前检查 `examples/README.md` 中的依赖和说明。
-- 案例默认输出完整响应；若输出很长，请保存到文件查看：
-  ```powershell
-  python examples\lengjing_engine_abogus.py > abogus_result.txt
-  ```
+### 缺少案例依赖
 
-### `ddddocr` / `cv2` / `numpy` 缺失
+- `lengjing_engine_tax.py`：可选 `ddddocr`
+- `lengjing_engine_tdc.py`：`opencv-python`、`numpy`
+- 通用：`requests`、`curl_cffi`
 
-- `lengjing_engine_tax.py` 需要 `ddddocr`（可选，仅 OCR 需要）；
-- `lengjing_engine_tdc.py` 需要 `opencv-python` 与 `numpy`；
-- 安装：
-  ```powershell
-  python -m pip install ddddocr opencv-python numpy
-  ```
+```powershell
+python -m pip install requests curl_cffi numpy opencv-python ddddocr
+```
 
 ### 动态脚本没有执行
 
-- `appendChild` / `insertBefore` 自动加载外部脚本依赖 `real_network=True`；离线模式下请把脚本内容放入 `page.load` 的 `resources` 或手动 `ctx.eval`。
-- 检查脚本 `type` 是否为经典 JS 类型。
-- 监听 `onerror` 并检查 HTTP 状态是否非 2xx。
-- 嵌套脚本会在当前脚本执行结束后执行，不要在插入后立即假定它已经执行；可通过 `onload` 观察。
+- 外部 `<script>` 自动加载依赖 `real_network=True`；离线场景请把内容放入 `page.load` 的 `resources` 或手动 `ctx.eval`。
+- 非 2xx HTTP 状态会触发 `error` 而不是 `load`。
+- 嵌套脚本会在当前脚本结束后执行，请通过 `onload` 或状态变量等待。
+- 只支持经典脚本类型；`type` 为非 JS 类型时按数据块跳过。
 
 ---
 
-## 4. 构建问题
+## 4. 内存与性能
 
-### `gn gen` 找不到 `//lengjing_engine:lengjing_engine`
-
-检查：
-
-1. Chromium 源树中存在目录联接：
-   ```powershell
-   cmd /c mklink /J "E:\SoftWare\chromium-156.0.8078.47.1\src\lengjing_engine" "E:\SoftWare\LinChuanV8\lengjing-engine"
-   ```
-2. Chromium 根目录 `BUILD.gn` 中有：
-   ```gn
-   group("lengjing_engine_all") {
-     deps = [ "//lengjing_engine:lengjing_engine" ]
-   }
-   ```
-3. 重新执行 `gn gen out/Mirage`。
-
-### 链接或加载时报 Python 符号错误
-
-`lengjing_engine_python_include` 与 `lengjing_engine_python_lib` 必须来自同一个 Python 环境，不能混用 3.10/3.13 的头文件和库。
-
-修改 `args.gn` 后必须重新 `gn gen`，并清理后重新构建：
-
-```powershell
-gn gen out/Mirage
-autoninja -C out/Mirage lengjing_engine
-```
-
-### 编译日志出现 `unsafe-buffers ... bad test against path '../../'`
-
-这是 Chromium 的 unsafe-buffers 静态检查提示，当前 `BUILD.gn` 已对 `lengjing_engine` 目标关闭对应告警；若仍出现错误，确认使用的是项目自带 `BUILD.gn` 的 `cflags` 配置。
-
-### 构建脚本无法创建 junction
-
-`tools/build.ps1` 创建的目录联接名是 `lengjing_engine`。如果目标已存在且指向旧路径：
-
-```powershell
-cmd /c rmdir "E:\SoftWare\chromium-156.0.8078.47.1\src\lengjing_engine"
-powershell -File tools\build.ps1
-```
+- `Runtime` 创建 V8 Isolate 成本较高，适合在任务内复用。
+- 每个 `Context` 关闭后会释放 DOM、Cookie、Storage 和网络状态。
+- 高频重建 DOM 时，被 JS wrapper 引用的已移除节点可能在内部保留；长任务建议按周期重建 Context/Runtime。
+- 默认不写磁盘，Cookie/Storage/IndexedDB 均为内存状态。
 
 ---
 
-## 5. 性能与内存
+## 5. 反馈问题时请提供
 
-- 一个 Runtime 创建一个 V8 Isolate，创建成本较高；可在同一任务的多个页面之间复用 Runtime。
-- 每个 Context 关闭后会清空 DOM、Cookie、Storage、事件循环和挂起网络回调。
-- DOM 节点被 JS wrapper 引用但已移除时，部分节点会保留在 `orphans_`/`retired_` 中，避免释放后访问崩溃；长时间高频重建 DOM 的页面内存会增长，建议按任务周期重建 Context/Runtime。
-- 默认不写磁盘；如果内存占用敏感，避免在同一 Runtime 中无限创建未关闭的 Context。
-
----
-
-## 6. 还有问题？
-
-收集以下信息再排查：
-
-1. `LengJingEngine.__version__`
-2. Python 版本与 wheel 文件名
-3. 最小复现代码（不包含真实 Cookie/敏感数据）
-4. 完整 `JSError` 信息和相关 `ctx.eval(..., name=...)`
-5. 若涉及网络：请求 URL、`netLog` 记录、是否 `real_network=True`、目标站点脚本版本
-6. 若涉及构建：`args.gn` 中 Python 路径、`gn gen` 与 `ninja` 错误日志
+1. `LengJingEngine.__version__` 与 Python 版本；
+2. 最小复现代码（不包含 Cookie、Token 等敏感数据）；
+3. 完整 `JSError` 信息；
+4. 网络问题附脱敏后的 `netLog` 摘要、目标 URL 和当前站点脚本版本；
+5. 操作系统版本。
