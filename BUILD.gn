@@ -1,0 +1,66 @@
+# lengjing-engine: native V8 + browser runtime Python extension.
+#
+# Build (from the Chromium checkout root):
+#   gn gen out/Mirage
+#   autoninja -C out/Mirage lengjing_engine
+#
+# The Python include/lib paths can be overridden with GN args:
+#   lengjing_engine_python_include = "C:/Python313/include"
+#   lengjing_engine_python_lib = "C:/Python313/libs/python313.lib"
+
+declare_args() {
+  lengjing_engine_python_include = "D:/miniconda/Include"
+  lengjing_engine_python_lib = "D:/miniconda/libs/python313.lib"
+}
+
+shared_library("lengjing_engine") {
+  sources = [
+    "src/core/context.cc",
+    "src/core/convert.cc",
+    "src/core/event_loop.cc",
+    "src/core/json.cc",
+    "src/core/profile.cc",
+    "src/core/runtime.cc",
+    "src/crypto/crypto.cc",
+    "src/dom/dom.cc",
+    "src/env/environment.cc",
+    "src/env/extra_apis.cc",
+    "src/graphics/graphics.cc",
+    "src/net/net_service.cc",
+    "src/net/xhr.cc",
+    "src/python/module.cc",
+  ]
+
+  deps = [
+    "//base",
+    "//net",
+    "//url",
+    "//v8",
+    "//v8:v8_config_headers",
+    "//v8:v8_headers",
+    "//v8:v8_libplatform",
+    "//v8:v8_libplatform_headers",
+    "//third_party/icu:icu",
+    "//third_party/boringssl",
+  ]
+
+  include_dirs = [
+    ".",
+    lengjing_engine_python_include,
+  ]
+
+  lib_dirs = []
+  if (lengjing_engine_python_lib != "") {
+    lib_dirs += [ get_path_info(lengjing_engine_python_lib, "dir") ]
+    libs = [ get_path_info(lengjing_engine_python_lib, "file") ]
+  }
+
+  defines = [ "LENGJING_ENGINE_IMPL" ]
+  cflags = [
+    "-Wno-exit-time-destructors",
+    "-Wno-unsafe-buffer-usage",
+    "-Wno-error=unsafe-buffer-usage",
+  ]
+  output_name = "LengJingEngine"
+  output_extension = "pyd"
+}
