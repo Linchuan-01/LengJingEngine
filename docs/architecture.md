@@ -1,5 +1,7 @@
 # 架构设计
 
+> [文档首页](index.md) › 架构设计
+
 本文档描述 lengjing-engine 的模块划分、执行模型、线程与生命周期设计，以及它与 Chromium 构建系统的集成方式。
 
 ---
@@ -41,8 +43,6 @@ lengjing-engine/
 │  ├─ test_m3.py
 │  └─ test_m4.py
 ├─ tools/
-│  ├─ build.ps1
-│  ├─ gen_compat_shims.py
 │  ├─ compat_data/
 │  └─ oracle/
 └─ src/

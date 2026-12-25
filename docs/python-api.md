@@ -1,5 +1,7 @@
 # Python API
 
+> [文档首页](index.md) › Python API
+
 本文档描述 `LengJingEngine` 暴露的 Python 类、方法、配置项和生命周期规则。
 
 模块入口：

@@ -1,5 +1,7 @@
 # lengjing-engine 案例
 
+> [文档首页](../docs/index.md) › 案例索引
+
 本目录包含基于 `LengJingEngine` 的端到端案例。所有案例采用统一的类封装结构：
 
 ```python
@@ -22,19 +24,11 @@ if __name__ == "__main__":
 
 ---
 
-## 运行准备
-
-### 使用已安装的版本
+## 安装与运行
 
 ```powershell
 python -m pip install lengjing-engine
 python examples\lengjing_engine_h5st.py
-```
-
-### 运行全部依赖
-
-```powershell
-python -m pip install requests curl_cffi
 ```
 
 ### 依赖
@@ -47,8 +41,10 @@ python -m pip install requests curl_cffi
 
 可选依赖：
 
-- `lengjing_engine_tax.py`：`ddddocr`
-- `lengjing_engine_tdc.py`：`opencv-python`、`numpy`
+| 案例 | 依赖 |
+|---|---|
+| `lengjing_engine_tax.py` | `ddddocr` |
+| `lengjing_engine_tdc.py` | `opencv-python`、`numpy` |
 
 ---
 

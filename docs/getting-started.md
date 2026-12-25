@@ -1,5 +1,7 @@
 # 安装与快速上手
 
+> [文档首页](index.md) › 安装与快速上手
+
 本文面向第一次使用 lengjing-engine 的读者。完整功能说明和大量示例见根目录 [README.md](../README.md)。
 
 ## 1. 安装

@@ -1,5 +1,7 @@
 # 环境与指纹
 
+> [文档首页](index.md) › 环境与指纹
+
 本文档说明 lengjing-engine 如何构造浏览器环境，包括 Fingerprint Profile、DOM/BOM、兼容层、WebCrypto、Canvas/WebGL/Audio 和 IndexedDB。
 
 ---

@@ -1,5 +1,7 @@
 # JavaScript API
 
+> [文档首页](index.md) › JavaScript API
+
 本文档介绍页面上下文中可用的浏览器全局环境，以及 lengjing-engine 注入的 `__lengjing__` 工具对象。
 
 默认工具命名空间为 `__lengjing__`，可在创建 Runtime 时修改：

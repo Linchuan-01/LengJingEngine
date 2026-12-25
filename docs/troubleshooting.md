@@ -1,5 +1,7 @@
 # 常见问题排查
 
+> [文档首页](index.md) › 常见问题
+
 ## 1. 安装与导入
 
 ### `ModuleNotFoundError: No module named 'LengJingEngine'`
